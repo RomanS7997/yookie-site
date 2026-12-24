@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Yookie: вид с телефона</title>
 <meta name="robots" content="noindex, nofollow">
-<link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
+<link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg?v=12241416">
 <script>if (Math.min(screen.width, innerWidth) < 760) location.replace("index.html");</script>
 <style>
 @font-face{font-family:Onest;src:url(assets/fonts/onest-cyrillic-wght-normal.woff2) format("woff2");font-weight:100 900;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
@@ -40,7 +40,8 @@ iframe{display:block;width:402px;height:820px;border:0;background:#0b1020}
   <img src="assets/img/logo.png" alt="Yookie">
   <button type="button" data-p="index.html">Главная</button>
   <button type="button" data-p="catalog.html">Каталог</button>
-  <button type="button" data-p="product.html?id=h60">Карточка товара</button>
+  <button type="button" data-p="catalog/h60.html">Карточка товара</button>
+  <button type="button" data-p="cart.html">Корзина</button>
   <button type="button" data-p="marketplaces.html">Маркетплейсы под ключ</button>
   <button type="button" data-p="opt.html">Оптовикам</button>
   <button type="button" data-p="about.html">О бренде</button>
@@ -51,7 +52,7 @@ iframe{display:block;width:402px;height:820px;border:0;background:#0b1020}
   <iframe id="f" title="Сайт Yookie на экране телефона" src="about:blank"></iframe>
   <i class="hm"></i>
 </div></div></div>
-<aside class="r"><img src="assets/img/qr.svg" width="190" height="190" alt="QR-код со ссылкой на сайт"><p>Наведите камеру, сайт откроется на вашем телефоне</p></aside>
+<aside class="r"><img src="assets/img/qr.svg?v=12241416" width="190" height="190" alt="QR-код со ссылкой на сайт"><p>Наведите камеру, сайт откроется на вашем телефоне</p></aside>
 <script>
 const f = document.getElementById("f"), bs = [...document.querySelectorAll("[data-p]")];
 const fit = () => document.documentElement.style.setProperty("--k", Math.min(1.1, (innerHeight - 36) / 920));
@@ -62,7 +63,7 @@ f.src = new URLSearchParams(location.search).get("p")?.match(/^[a-z]+\.html$/)?.
 // внутри рамки мышь ведёт себя как палец: тянет страницу и ленты
 f.addEventListener("load", () => {
   const w = f.contentWindow, d = f.contentDocument, name = w.location.pathname.split("/").pop() || "index.html";
-  bs.forEach(b => b.setAttribute("aria-current", b.dataset.p.split("?")[0] === name));
+  bs.forEach(b => b.setAttribute("aria-current", /\/catalog\//.test(w.location.pathname) ? /^catalog\//.test(b.dataset.p) : b.dataset.p === name));
   const css = d.createElement("style"), dot = encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="34" height="34"><circle cx="17" cy="17" r="14" fill="#0b1020" fill-opacity=".28" stroke="#fff" stroke-opacity=".9" stroke-width="2"/></svg>');
   css.textContent = `html{scrollbar-width:none}::-webkit-scrollbar{display:none}*{-webkit-user-drag:none}*:not(input):not(textarea){user-select:none;cursor:url("data:image/svg+xml,${dot}") 17 17,pointer!important}`;
   d.head.append(css);

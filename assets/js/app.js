@@ -2,7 +2,8 @@
   // Адрес, куда уходит заявка. Пусто = предпросмотр: форма проверяет поля, но ничего не отправляет.
   const FORM_ENDPOINT = "";
 
-  const V = new URL(document.currentScript.src).search;      // номер версии: новые файлы не берутся из памяти браузера
+  const SRC = new URL(document.currentScript.src), V = SRC.search;      // номер версии: новые файлы не берутся из памяти браузера
+  const BASE = new URL("../../", SRC).href;                             // корень сайта: страницы товаров лежат в папке catalog
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -81,24 +82,26 @@
   const words = fill ? $$("span", fill) : [];
 
   /* товары */
-  const badge = $("[data-count]"), box = $("[data-picked]");
-  const all = window.YK, by = id => all.find(p => p.id === id), url = p => `product.html?id=${p.key}`, pic = f => `assets/img/products/${f}.webp${V}`;
-  // выбранное помним между страницами
-  const picked = new Set(); try { JSON.parse(localStorage.yk || "[]").forEach(i => by(i) && picked.add(i)); } catch {}
+  const badge = $("[data-count]"), all = window.YK, by = id => all.find(p => p.id === id);
+  const url = p => `${BASE}catalog/${p.key}.html`, pic = f => `${BASE}assets/img/products/${f}.webp${V}`;
+  // корзина живёт в браузере покупателя: i модель, c номер цвета, q количество
+  let cart = []; try { cart = JSON.parse(localStorage.yk || "[]").map(x => typeof x === "string" ? { i: x, c: 0, q: 1 } : x).filter(x => by(x.i)?.img[x.c]); } catch {}
+  const line = (i, c) => cart.find(x => x.i === i && x.c === c), color = el => +(el.closest("[data-id]")?.dataset.c || 0);
   const card = p => `<article class="card" data-id="${p.id}">
     <a class="card__im" href="${url(p)}" tabindex="-1" aria-hidden="true"><img src="${pic(p.img[0][1])}" width="900" height="900" loading="lazy" alt="${p.name}, ${p.sub.toLowerCase()}, ${p.img[0][2]}"></a>
     <div class="card__b"><h3><a href="${url(p)}">${p.name}</a></h3><p>${p.sub}</p>
       <div class="card__sw">${swatch(p)}</div>
-      <button class="card__add" type="button" data-add="${p.id}" aria-pressed="${picked.has(p.id)}"></button></div>
+      <button class="card__add" type="button" data-add="${p.id}"></button></div>
     <dl class="card__sp">${p.spec.map(s => `<div><dd>${s[0]}</dd><dt>${s[1]}</dt></div>`).join("")}</dl></article>`;
-  const swatch = p => p.img.length > 1 ? p.img.map((c, i) => `<button type="button" style="--c:${c[0]}" data-im="${c[1]}" aria-label="Цвет: ${c[2]}" aria-pressed="${i === 0}"></button>`).join("") : "";
+  const swatch = p => p.img.length > 1 ? p.img.map((c, i) => `<button type="button" style="--c:${c[0]}" data-im="${c[1]}" data-ci="${i}" aria-label="Цвет: ${c[2]}" aria-pressed="${i === 0}"></button>`).join("") : "";
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-im]"); if (!b) return;
-    const c = b.closest("[data-id]"), im = $(".card__im img, .pd__im img", c);
+    const c = b.closest("[data-id]"), im = $(".card__im img", c), nm = b.getAttribute("aria-label").replace("Цвет: ", "");
     $$("[data-im]", c).forEach(x => x.setAttribute("aria-pressed", x === b));
-    const nm = b.getAttribute("aria-label").replace("Цвет: ", "");
-    im.src = pic(b.dataset.im); im.alt = im.alt.replace(/, [^,]+$/, ", " + nm);
-    const cn = $("[data-color]", c); if (cn) cn.textContent = nm;
+    c.dataset.c = b.dataset.ci;
+    if (im) { im.src = pic(b.dataset.im); im.alt = im.alt.replace(/, [^,]+$/, ", " + nm); }
+    const cn = $("[data-color]", c); if (cn) { cn.textContent = nm; view($(`[data-pic*="/${b.dataset.im}.webp"]`, c)); }
+    paint();
   });
 
   /* вкладки на главной */
@@ -119,14 +122,14 @@
   if (list) {
     const cats = window.YK_CATS, bar = $("#cats"), sub = $("#sub"), find = $("#find");
     const PROMO = {
-      audio: ["h60", "assets/seq/d/084.webp", "H60 носят как клипсу", "Смотреть H60", "is-dark"],
-      power: ["yo130", "assets/img/3d/cat-power.webp", "30 000 мА·ч в&nbsp;одном корпусе", "Смотреть YO130", ""],
-      cable: ["cb119", "assets/img/3d/cat-cable.webp", "Витой кабель не&nbsp;путается", "Смотреть CB119", ""],
-      car: ["pc33", "assets/img/feed/pc33.webp", "Два телефона в дороге", "Смотреть PC33", "is-dark is-photo"],
-      desk: ["ki90", "assets/img/3d/cat-charge.webp", "Зарядки для дома", "Смотреть зарядки", ""]
+      audio: ["H60", "assets/seq/d/084.webp", "H60 носят как клипсу", "Смотреть H60", "is-dark"],
+      power: ["YO130", "assets/img/3d/cat-power.webp", "30 000 мА·ч в&nbsp;одном корпусе", "Смотреть YO130", ""],
+      cable: ["CB119", "assets/img/3d/cat-cable.webp", "Витой кабель не&nbsp;путается", "Смотреть CB119", ""],
+      car: ["PC33", "assets/img/feed/pc33.webp", "Два телефона в дороге", "Смотреть PC33", "is-dark is-photo"],
+      desk: ["KI90", "assets/img/3d/cat-charge.webp", "Зарядки для дома", "Смотреть зарядки", ""]
     };
     let cat = "", tag = "";
-    const promo = k => { const m = PROMO[k]; return m ? `<a class="promo ${m[4]}" data-promo href="${k === "desk" ? "#charge" : "product.html?id=" + m[0]}"><img src="${m[1]}${V}" loading="lazy" alt=""><b>${m[2]}</b><span>${m[3]}</span></a>` : ""; };
+    const promo = k => { const m = PROMO[k]; return m ? `<a class="promo ${m[4]}" data-promo href="${k === "desk" ? "#charge" : url(by(m[0]))}"><img src="${m[1]}${V}" loading="lazy" alt=""><b>${m[2]}</b><span>${m[3]}</span></a>` : ""; };
     // хвост последнего ряда закрывает цветная плитка
     const fit = () => $$(".grid", list).forEach(g => {
       const pr = $("[data-promo]", g); if (!pr) return;
@@ -156,39 +159,70 @@
     render(); hash();
   }
 
-  /* карточка товара */
-  const pd = $("#pd");
+  /* страница товара: снимки */
+  const pd = $("#pd"), thumbs = pd ? $$("[data-pic]", pd) : [];
+  function view(t) {
+    if (!t) return;
+    const im = $(".pd__im img", pd), box = $(".pd__im", pd);
+    thumbs.forEach(x => x.setAttribute("aria-current", x === t));
+    im.src = t.dataset.pic; im.alt = t.dataset.alt; box.classList.toggle("is-scene", "scene" in t.dataset);
+    const row = t.parentElement; row.scrollTo({ left: t.offsetLeft - row.clientWidth / 2 + t.clientWidth / 2, behavior: calm ? "auto" : "smooth" });
+  }
   if (pd) {
-    const p = all.find(x => x.key === new URLSearchParams(location.search).get("id")) || all[0], c = window.YK_CATS.find(x => x.k === p.c);
-    document.title = `${p.name}: ${p.sub.toLowerCase()} | Yookie`;
-    pd.dataset.id = p.id;
-    pd.innerHTML = `<nav class="crumb" aria-label="Путь"><a href="catalog.html">Каталог</a><a href="catalog.html#${c.k}">${c.n}</a></nav>
-      <div class="pd__im"><img src="${pic(p.img[0][1])}" width="900" height="900" alt="${p.name}, ${p.sub.toLowerCase()}, ${p.img[0][2]}"></div>
-      <div class="pd__b"><h1>${p.name}</h1><p class="pd__s">${p.sub}</p>
-        <div class="pd__c"><span>Цвет: <b data-color>${p.img[0][2]}</b></span><div class="card__sw">${swatch(p)}</div></div>
-        <dl class="pd__sp">${p.spec.map(s => `<div><dt>${s[1]}</dt><dd>${s[0]}</dd></div>`).join("")}</dl>
-        <div class="pd__a"><button class="btn btn--blue" type="button" data-add="${p.id}"></button>
-        <a class="btn btn--soft" href="https://www.ozon.ru/seller/yookie-903109/products/?miniapp=seller_903109" target="_blank" rel="noopener">Магазин на Ozon</a><a class="btn btn--soft" href="https://www.wildberries.ru/seller/1184024" target="_blank" rel="noopener">Магазин на Wildberries</a></div></div>`;
-    const near = [...all.filter(x => x.c === p.c && x !== p), ...all.filter(x => x.c !== p.c)].slice(0, 4);
+    thumbs.forEach(t => t.addEventListener("click", () => { const sw = $(`[data-im][data-ci="${t.dataset.k}"]`, pd); t.dataset.k && sw ? sw.click() : view(t); }));
+    let x0 = null; const box = $(".pd__im", pd);
+    box.addEventListener("touchstart", e => x0 = e.touches[0].clientX, { passive: true });
+    box.addEventListener("touchend", e => { if (x0 === null) return; const d = e.changedTouches[0].clientX - x0, i = thumbs.findIndex(t => t.getAttribute("aria-current") === "true"); if (Math.abs(d) > 45) thumbs[(i + (d < 0 ? 1 : thumbs.length - 1)) % thumbs.length].click(); x0 = null; }, { passive: true });
+    const me = by(pd.dataset.id), near = [...all.filter(x => x.c === me.c && x !== me), ...all.filter(x => x.c !== me.c)].slice(0, 4);
     $("#near").innerHTML = near.map(card).join("");
   }
 
-  /* заявка: список выбранных товаров */
+  /* корзина */
+  const qty = q => `<div class="qty"><button type="button" data-q="-1" aria-label="Меньше">−</button><input type="text" inputmode="numeric" maxlength="5" value="${q}" aria-label="Количество"><button type="button" data-q="1" aria-label="Больше">+</button></div>`;
+  const num = v => Math.max(1, Math.min(99999, parseInt(String(v).replace(/\D/g, ""), 10) || 1));
+  const word = (n, a, b, c) => { const d = n % 100, e = n % 10; return d > 10 && d < 20 ? c : e === 1 ? a : e > 1 && e < 5 ? b : c; };
+  const buy = $("[data-buy]"), bag = $("#bag"), toast = document.body.appendChild(Object.assign(document.createElement("div"), { className: "toast", role: "status" }));
+  if (buy) buy.insertAdjacentHTML("afterbegin", qty(1));
+  function say(x) {
+    const p = by(x.i); clearTimeout(say.t);
+    toast.innerHTML = `<img src="${pic(p.img[x.c][1])}" width="52" height="52" alt=""><span><b>${p.name}</b> в корзине</span><a href="${BASE}cart.html">Оформить заказ</a>`;
+    toast.classList.add("is-on"); say.t = setTimeout(() => toast.classList.remove("is-on"), 4500);
+  }
   function paint() {
-    try { localStorage.yk = JSON.stringify([...picked]); } catch {}
-    badge.hidden = !picked.size; badge.textContent = picked.size;
-    $$("[data-add]").forEach(b => { const on = picked.has(b.dataset.add); b.setAttribute("aria-pressed", on); if (b.classList.contains("card__add")) b.textContent = on ? "В заявке" : "В заявку"; else b.textContent = on ? "Добавлено в заявку" : "Добавить в заявку"; });
-    if (!box) return;
-    box.hidden = !picked.size;
-    $("ul", box).innerHTML = [...picked].map(n => `<li>${n}<button type="button" data-rm="${n}" aria-label="Убрать ${n}">×</button></li>`).join("");
+    try { localStorage.yk = JSON.stringify(cart); } catch {}
+    badge.hidden = !cart.length; badge.textContent = cart.length;
+    $$("[data-add]").forEach(b => {
+      const on = !!line(b.dataset.add, color(b)); b.setAttribute("aria-pressed", on); b.textContent = on ? "В корзине" : "В корзину";
+      if (b.closest("[data-buy]")) { b.textContent = on ? "Перейти в корзину" : "В корзину"; $(".qty input", buy).value = on ? line(b.dataset.add, color(b)).q : num($(".qty input", buy).value); }
+    });
+  }
+  function rows() {
+    if (!bag) return;
+    const n = cart.length; document.body.classList.toggle("is-empty", !n);
+    $("[data-sum]").textContent = n ? `${n} ${word(n, "модель", "модели", "моделей")}, ${cart.reduce((a, x) => a + x.q, 0).toLocaleString("ru")} шт.` : "";
+    bag.innerHTML = cart.map(x => { const p = by(x.i), c = p.img[x.c]; return `<li data-line="${x.i}|${x.c}"><a class="bag__im" href="${url(p)}" tabindex="-1" aria-hidden="true"><img src="${pic(c[1])}" width="160" height="160" alt=""></a><div class="bag__t"><a href="${url(p)}">${p.name}</a><p>${p.sub}${p.img.length > 1 ? `, ${c[2]}` : ""}</p></div>${qty(x.q)}<button class="bag__rm" type="button" data-rm aria-label="Убрать ${p.name}"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></li>`; }).join("");
   }
   document.addEventListener("click", e => {
-    const a = e.target.closest("[data-add]"), r = e.target.closest("[data-rm]"), t = e.target.closest("[data-topic]");
-    if (a) { picked.has(a.dataset.add) ? picked.delete(a.dataset.add) : picked.add(a.dataset.add); paint(); }
-    if (r) { picked.delete(r.dataset.rm); paint(); }
+    const a = e.target.closest("[data-add]"), r = e.target.closest("[data-rm]"), q = e.target.closest("[data-q]"), t = e.target.closest("[data-topic]");
+    if (a) {
+      const i = a.dataset.add, c = color(a);
+      if (line(i, c)) { location.href = BASE + "cart.html"; return; }
+      const x = { i, c, q: a.closest("[data-buy]") ? num($(".qty input", buy).value) : 1 }; cart.push(x); paint(); say(x);
+    }
+    if (r) { const [i, c] = r.closest("[data-line]").dataset.line.split("|"); cart = cart.filter(x => !(x.i === i && x.c === +c)); paint(); rows(); }
+    if (q) { const f = q.parentElement.querySelector("input"); f.value = num(num(f.value) + +q.dataset.q); f.dispatchEvent(new Event("change", { bubbles: true })); }
     if (t) { const i = $(`input[name=topic][value="${t.dataset.topic}"]`); if (i) i.checked = true; }
   });
+  document.addEventListener("change", e => {
+    const f = e.target.closest(".qty input"); if (!f) return;
+    f.value = num(f.value);
+    const l = f.closest("[data-line]"), b = f.closest("[data-buy]");
+    const x = l ? line(l.dataset.line.split("|")[0], +l.dataset.line.split("|")[1]) : b ? line($("[data-add]", b).dataset.add, color(b)) : null;
+    if (x) { x.q = +f.value; paint(); if (l) $("[data-sum]").textContent = $("[data-sum]").textContent.replace(/, .*/, `, ${cart.reduce((a, y) => a + y.q, 0).toLocaleString("ru")} шт.`); }
+  });
+  const topic0 = document.body.dataset.topic && $(`input[name=topic][value="${document.body.dataset.topic}"]`); if (topic0) topic0.checked = true;
   if (grid) show("audio"); else paint();
+  rows();
 
   /* H60: кадры 3D-анимации по прокрутке */
   const h60 = $("#h60"); let scene = () => {};
@@ -206,7 +240,7 @@
   function ask() {
     if (asked) return; asked = true;
     const order = [...Array(N).keys()].sort((a, b) => (a % 8 ? 1 : 0) - (b % 8 ? 1 : 0));
-    order.forEach(i => { const im = new Image(); im.src = `assets/seq/${dir}/${String(i * step + 1).padStart(3, "0")}.webp${V}`; imgs[i] = im; im.decode().then(() => { im.ok = true; draw(near(want) !== drawn); }).catch(() => {}); });
+    order.forEach(i => { const im = new Image(); im.src = `${BASE}assets/seq/${dir}/${String(i * step + 1).padStart(3, "0")}.webp${V}`; imgs[i] = im; im.decode().then(() => { im.ok = true; draw(near(want) !== drawn); }).catch(() => {}); });
   }
   new IntersectionObserver((e, o) => e[0].isIntersecting && (ask(), o.disconnect()), { root: document, rootMargin: "1200px" }).observe(h60);
   addEventListener("resize", size); size();
@@ -246,12 +280,14 @@
     const f = form.elements;
     const bad = [err("name", f.name.value.trim() ? "" : "Напишите, как к вам обращаться"), err("tel", f.tel.value.replace(/\D/g, "").length === 11 ? "" : "Нужен номер из 11 цифр"), err("agree", f.agree.checked ? "" : "Без согласия мы не можем принять заявку")];
     if (bad.some(Boolean)) { $("[aria-invalid=true]", form).focus(); return; }
-    if (!FORM_ENDPOINT) { st.classList.add("is-note"); st.textContent = "Это предпросмотр сайта, заявка пока не отправляется. Позвоните нам: +7 999 670-75-16."; return; }
+    const order = !!bag;
+    if (!FORM_ENDPOINT) { st.classList.add("is-note"); st.textContent = `Это предпросмотр сайта, ${order ? "заказ" : "заявка"} пока не отправляется. Позвоните нам: +7 999 670-75-16.`; return; }
     const b = $("button[type=submit]", form); b.disabled = true; st.textContent = "Отправляем…";
     try {
-      const r = await fetch(FORM_ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ topic: f.topic.value, name: f.name.value, tel: f.tel.value, msg: f.msg.value, items: [...picked] }) });
+      const r = await fetch(FORM_ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: order ? "order" : "request", topic: order ? "Заказ" : f.topic.value, name: f.name.value, tel: f.tel.value, msg: f.msg.value, site: f.site.value, page: location.pathname, items: order ? cart.map(x => ({ id: x.i, color: by(x.i).img[x.c][2], q: x.q })) : [] }) });
       if (!r.ok) throw 0;
-      form.reset(); picked.clear(); paint(); st.classList.add("is-ok"); st.textContent = "Заявка отправлена. Перезвоним вам.";
+      form.reset(); st.classList.add("is-ok"); st.textContent = "Заявка отправлена. Менеджер свяжется с вами.";
+      if (order) { cart = []; paint(); document.body.classList.add("is-done"); scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" }); }
     } catch { st.classList.add("is-bad"); st.textContent = "Не получилось отправить. Позвоните нам: +7 999 670-75-16."; }
     b.disabled = false;
   });
