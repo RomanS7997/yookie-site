@@ -274,6 +274,16 @@
     if (d[0] === "8") d = "7" + d.slice(1); if (d[0] !== "7") d = "7" + d; d = d.slice(0, 11);
     tel.value = "+7" + (d.length > 1 ? " " + d.slice(1, 4) : "") + (d.length > 4 ? " " + d.slice(4, 7) : "") + (d.length > 7 ? "-" + d.slice(7, 9) : "") + (d.length > 9 ? "-" + d.slice(9, 11) : "");
   });
+  // связь может оборваться на первом подключении, поэтому повторяем; rid не даёт приёмнику записать заказ дважды
+  const post = async d => {
+    for (let i = 0; ; i++) {
+      try {
+        const r = await fetch(FORM_ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d), signal: AbortSignal.timeout(12000) });
+        if (r.status < 500 || i > 2) return r;
+      } catch (e) { if (i > 2) throw e; }
+      await new Promise(f => setTimeout(f, [300, 1200, 3000][i]));
+    }
+  };
   const err = (n, m) => { $("#e-" + n).textContent = m; const i = form.elements[n]; i.setAttribute("aria-invalid", !!m); i.setAttribute("aria-describedby", "e-" + n); return !!m; };
   form.addEventListener("submit", async e => {
     e.preventDefault(); st.textContent = ""; st.className = "form__st";
@@ -284,10 +294,10 @@
     if (!FORM_ENDPOINT) { st.classList.add("is-note"); st.textContent = `Это предпросмотр сайта, ${order ? "заказ" : "заявка"} пока не отправляется. Позвоните нам: +7 999 670-75-16.`; return; }
     const b = $("button[type=submit]", form); b.disabled = true; st.textContent = "Отправляем…";
     try {
-      const r = await fetch(FORM_ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: order ? "order" : "request", topic: order ? "Заказ" : f.topic.value, name: f.name.value, tel: f.tel.value, msg: f.msg.value, site: f.site.value, page: location.pathname, items: order ? cart.map(x => ({ id: x.i, color: by(x.i).img[x.c][2], q: x.q })) : [] }) });
+      const r = await post({ rid: [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(16).padStart(2, "0")).join(""), kind: order ? "order" : "request", topic: order ? "Заказ" : f.topic.value, name: f.name.value, tel: f.tel.value, msg: f.msg.value, site: f.site.value, page: location.pathname, items: order ? cart.map(x => ({ id: x.i, color: by(x.i).img[x.c][2], q: x.q })) : [] });
       if (!r.ok) throw 0;
       form.reset(); st.classList.add("is-ok"); st.textContent = "Заявка отправлена. Менеджер свяжется с вами.";
-      if (order) { cart = []; paint(); document.body.classList.add("is-done"); scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" }); }
+      if (order) { cart = []; paint(); rows(); document.body.classList.add("is-done"); scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" }); }
     } catch { st.classList.add("is-bad"); st.textContent = "Не получилось отправить. Позвоните нам: +7 999 670-75-16."; }
     b.disabled = false;
   });
